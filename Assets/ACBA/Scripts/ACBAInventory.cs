@@ -50,7 +50,142 @@ namespace ACBA
             }
         }
 
-        public bool AddItem(ACBAInventoryItem newItem)
+        
+public bool AddItem(ACBAInventoryItem newItem)
+{
+    if (newItem == null ||
+        string.IsNullOrEmpty(newItem.itemId) ||
+        newItem.quantity <= 0)
+        return false;
+
+    InitializeInventory();
+
+    int size = Mathf.Clamp(newItem.slotSize, 1, TotalSlots);
+    int stackLimit = Mathf.Max(1, newItem.maxStack);
+
+    // Check available capacity before changing anything.
+    bool[] occupied = new bool[TotalSlots];
+
+    for (int i = 0; i < TotalSlots; i++)
+    {
+        occupied[i] = slots[i].item != null || slots[i].reserved;
+    }
+
+    int remaining = newItem.quantity;
+
+    // Account for space in existing stacks.
+    if (size == 1 && stackLimit > 1)
+    {
+        for (int i = 0; i < TotalSlots; i++)
+        {
+            ACBAInventoryItem existing = slots[i].item;
+
+            if (existing == null ||
+                slots[i].reserved ||
+                existing.itemId != newItem.itemId)
+                continue;
+
+            remaining -= Mathf.Max(
+                0,
+                existing.maxStack - existing.quantity
+            );
+        }
+    }
+
+    // Simulate new slot allocation.
+    int slotsNeeded = 0;
+
+    while (remaining > 0)
+    {
+        int freeStart = -1;
+
+        for (int i = 0; i <= TotalSlots - size; i++)
+        {
+            bool free = true;
+
+            for (int j = 0; j < size; j++)
+            {
+                if (occupied[i + j])
+                {
+                    free = false;
+                    break;
+                }
+            }
+
+            if (free)
+            {
+                freeStart = i;
+                break;
+            }
+        }
+
+        if (freeStart == -1)
+            return false;
+
+        for (int j = 0; j < size; j++)
+            occupied[freeStart + j] = true;
+
+        remaining -= stackLimit;
+        slotsNeeded++;
+    }
+
+    // Now that capacity is confirmed, fill existing stacks.
+    remaining = newItem.quantity;
+
+    if (size == 1 && stackLimit > 1)
+    {
+        for (int i = 0; i < TotalSlots; i++)
+        {
+            ACBAInventoryItem existing = slots[i].item;
+
+            if (existing == null ||
+                slots[i].reserved ||
+                existing.itemId != newItem.itemId)
+                continue;
+
+            int amount = Mathf.Min(
+                remaining,
+                Mathf.Max(0, existing.maxStack - existing.quantity)
+            );
+
+            existing.quantity += amount;
+            remaining -= amount;
+
+            if (remaining <= 0)
+                break;
+        }
+    }
+
+    // Add remaining items to new slots.
+    while (remaining > 0)
+    {
+        int freeSlot = FindFreeSpace(size);
+
+        if (freeSlot == -1)
+            return false;
+
+        int amount = Mathf.Min(remaining, stackLimit);
+
+        slots[freeSlot].item = new ACBAInventoryItem
+        {
+            itemId = newItem.itemId,
+            itemName = newItem.itemName,
+            quantity = amount,
+            maxStack = stackLimit,
+            slotSize = size,
+            consumeOnUse = newItem.consumeOnUse
+        };
+
+        for (int i = 1; i < size; i++)
+            slots[freeSlot + i].reserved = true;
+
+        remaining -= amount;
+    }
+
+    OnInventoryChanged?.Invoke();
+    return true;
+}
+
         {
             if (newItem == null || string.IsNullOrEmpty(newItem.itemId))
                 return false;
