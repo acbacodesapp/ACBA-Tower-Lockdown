@@ -24,6 +24,8 @@ public bool allowOnlyOneEscapeAttempt = true;
             if (IsCaught) return;
             hunter = ai;
             IsCaught = true;
+            ACBAHealthSystem health = GetComponent<ACBAHealthSystem>();
+if (health) health.TakeDamage(25f);
             taps = 0;
             ACBAPlayerController controller = GetComponent<ACBAPlayerController>();
             if (controller) controller.enabled = false;
