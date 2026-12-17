@@ -465,6 +465,7 @@ public static class ACBABlockoutBuilder
         player.AddComponent<ACBAPlayerController>();
         player.AddComponent<ACBAInteraction>();
         player.AddComponent<ACBAPlayerCaught>();
+        player.AddComponent<ACBAHealthSystem>();
 
         // Player gameplay systems.
         player.AddComponent<ACBAHealthSystem>();
