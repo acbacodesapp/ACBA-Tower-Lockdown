@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 using System.Collections;
+using System.Collections.Generic;
 
 namespace ACBA
 {
@@ -8,120 +9,274 @@ namespace ACBA
     public class ACBARot3rcAI : MonoBehaviour
     {
         public enum State { Patrol, Investigate, Chase, Search, Stunned }
-        [Header("Advanced AI")]
+
+        [Header("Detection")]
         public Transform[] patrolPoints;
         public float sightDistance = 19f;
-        [Range(20,180)] public float sightAngle = 105f;
+        [Range(20f, 180f)] public float sightAngle = 105f;
         public float hearingDistance = 13f;
         public float searchDuration = 9f;
         public float captureDistance = 1.5f;
-        public float stunSeconds = 10f;
         public LayerMask visionMask = ~0;
+        public bool detectCrouchedPlayer = true;
+        public float crouchedSightMultiplier = 0.65f;
+
+        [Header("Movement")]
+        public float patrolSpeed = 2.0f;
+        public float chaseSpeed = 4.8f;
+        public float investigateSpeed = 3.2f;
+        public float searchSpeed = 2.7f;
+
+        [Header("Hiding search")]
+        public float hidingSearchRadius = 2.2f;
+        public float hidingSearchInterval = 0.5f;
+
+        [Header("Stun")]
+        public float stunSeconds = 10f;
+
         public State CurrentState { get; private set; } = State.Patrol;
         NavMeshAgent agent;
         Transform player;
         Vector3 lastKnownPosition;
         float searchTimer;
-        int patrolIndex;
+        float hidingTimer;
+        int patrolIndex = -1;
         bool stunned;
-        void Awake() { agent = GetComponent<NavMeshAgent>(); }
-        void Start() { var p=GameObject.FindGameObjectWithTag("Player"); if(p) player=p.transform; GoToNextPatrol(); }
+        readonly List<ACBAHidingSpot> previouslyCheckedSpots = new List<ACBAHidingSpot>();
+
+        void Awake()
+        {
+            agent = GetComponent<NavMeshAgent>();
+        }
+
+        void Start()
+        {
+            FindPlayer();
+            if (agent) agent.speed = patrolSpeed;
+            GoToNextPatrol();
+        }
+
         void Update()
         {
-            if (stunned) return;
-            if (!player) { var p=GameObject.FindGameObjectWithTag("Player"); if(p) player=p.transform; }
+            if (!agent || stunned) return;
+            if (!player) FindPlayer();
             if (!player) { Patrol(); return; }
-            bool sees = CanSeePlayer();
-            if (sees) { lastKnownPosition=player.position; CurrentState=State.Chase; }
-            if (CurrentState == State.Chase)
+
+            bool seesPlayer = CanSeePlayer();
+            if (seesPlayer)
             {
-                if (sees) { lastKnownPosition=player.position; agent.isStopped=false; agent.SetDestination(player.position); TryOpenDoorAhead(); }
-                else { CurrentState=State.Search; searchTimer=searchDuration; agent.SetDestination(lastKnownPosition); }
-                if (Vector3.Distance(transform.position, player.position) <= captureDistance) CapturePlayer();
+                lastKnownPosition = player.position;
+                CurrentState = State.Chase;
             }
-            else if (CurrentState == State.Investigate)
+
+            switch (CurrentState)
             {
-                agent.isStopped=false; agent.SetDestination(lastKnownPosition); TryOpenDoorAhead();
-                if (!agent.pathPending && agent.remainingDistance < 1.1f) { CurrentState=State.Search; searchTimer=searchDuration; }
+                case State.Chase:
+                    agent.speed = chaseSpeed;
+                    if (seesPlayer)
+                    {
+                        lastKnownPosition = player.position;
+                        agent.isStopped = false;
+                        agent.SetDestination(player.position);
+                        TryOpenDoorAhead();
+                    }
+                    else
+                    {
+                        CurrentState = State.Search;
+                        searchTimer = searchDuration;
+                        agent.speed = searchSpeed;
+                        agent.SetDestination(lastKnownPosition);
+                    }
+                    if (Vector3.Distance(transform.position, player.position) <= captureDistance)
+                        CapturePlayer();
+                    break;
+
+                case State.Investigate:
+                    agent.speed = investigateSpeed;
+                    agent.isStopped = false;
+                    agent.SetDestination(lastKnownPosition);
+                    TryOpenDoorAhead();
+                    if (!agent.pathPending && agent.remainingDistance < 1.1f)
+                    {
+                        CurrentState = State.Search;
+                        searchTimer = searchDuration;
+                    }
+                    break;
+
+                case State.Search:
+                    agent.speed = searchSpeed;
+                    searchTimer -= Time.deltaTime;
+                    hidingTimer -= Time.deltaTime;
+                    if (hidingTimer <= 0f)
+                    {
+                        SearchHidingPlaces();
+                        hidingTimer = hidingSearchInterval;
+                    }
+                    if (!agent.pathPending && agent.remainingDistance < 1f && searchTimer > 0f)
+                        SearchNearby();
+                    if (searchTimer <= 0f)
+                    {
+                        CurrentState = State.Patrol;
+                        GoToNextPatrol();
+                    }
+                    break;
+
+                default:
+                    Patrol();
+                    break;
             }
-            else if (CurrentState == State.Search)
-            {
-                searchTimer -= Time.deltaTime;
-                SearchHidingPlaces();
-                if (!agent.pathPending && agent.remainingDistance < 1.0f && searchTimer > 0) SearchNearby();
-                if (searchTimer <= 0) { CurrentState=State.Patrol; GoToNextPatrol(); }
-            }
-            else Patrol();
         }
+
+        void FindPlayer()
+        {
+            GameObject found = GameObject.FindGameObjectWithTag("Player");
+            if (found) player = found.transform;
+        }
+
         bool CanSeePlayer()
         {
-            Vector3 eye=transform.position+Vector3.up*1.55f; Vector3 target=player.position+Vector3.up*1.0f;
-            Vector3 dir=target-eye; if(dir.magnitude>sightDistance || Vector3.Angle(transform.forward,dir)>sightAngle*0.5f) return false;
-            if(Physics.Raycast(eye,dir.normalized,out RaycastHit hit,sightDistance,visionMask,QueryTriggerInteraction.Ignore)) return hit.transform==player || hit.transform.IsChildOf(player);
+            if (!player) return false;
+            Vector3 eye = transform.position + Vector3.up * 1.55f;
+            Vector3 target = player.position + Vector3.up;
+            Vector3 direction = target - eye;
+            float effectiveDistance = sightDistance;
+            ACBAPlayerController playerController = player.GetComponent<ACBAPlayerController>();
+            if (detectCrouchedPlayer && playerController && playerController.IsCrouching)
+                effectiveDistance *= crouchedSightMultiplier;
+
+            if (direction.magnitude > effectiveDistance || Vector3.Angle(transform.forward, direction) > sightAngle * 0.5f)
+                return false;
+
+            RaycastHit hit;
+            if (Physics.Raycast(eye, direction.normalized, out hit, effectiveDistance, visionMask, QueryTriggerInteraction.Ignore))
+                return hit.transform == player || hit.transform.IsChildOf(player);
             return false;
         }
+
         void Patrol()
         {
-            CurrentState=State.Patrol;
-            if (patrolPoints==null || patrolPoints.Length==0) return;
-            if (!agent.pathPending && agent.remainingDistance < 0.8f) GoToNextPatrol();
+            CurrentState = State.Patrol;
+            if (!agent) return;
+            agent.speed = patrolSpeed;
+            if (patrolPoints == null || patrolPoints.Length == 0) return;
+            if (!agent.pathPending && (!agent.hasPath || agent.remainingDistance < 0.8f))
+                GoToNextPatrol();
         }
+
         void GoToNextPatrol()
         {
-            if (patrolPoints==null || patrolPoints.Length==0) return;
-            patrolIndex=(patrolIndex+1)%patrolPoints.Length;
-            agent.isStopped=false; agent.SetDestination(patrolPoints[patrolIndex].position);
-        }
-        void TryOpenDoorAhead()
-        {
-            Vector3 origin=transform.position+Vector3.up*1.0f;
-            if(Physics.SphereCast(origin,0.35f,transform.forward,out RaycastHit hit,1.4f))
+            if (!agent || patrolPoints == null || patrolPoints.Length == 0) return;
+            for (int attempts = 0; attempts < patrolPoints.Length; attempts++)
             {
-                var door=hit.collider.GetComponentInParent<ACBADoor>();
-                if(door && !door.locked) door.ForceOpen();
-            }
-        }
-        void SearchHidingPlaces()
-        {
-            var spots=FindObjectsOfType<ACBAHidingSpot>();
-            foreach(var spot in spots)
-            {
-                if(spot && spot.IsOccupied && Vector3.Distance(transform.position,spot.transform.position)<2.2f)
+                patrolIndex = (patrolIndex + 1) % patrolPoints.Length;
+                if (patrolPoints[patrolIndex])
                 {
-                    GameObject revealed=spot.SearchAndReveal();
-                    if(revealed) { lastKnownPosition=revealed.transform.position; CurrentState=State.Chase; agent.SetDestination(lastKnownPosition); return; }
+                    agent.isStopped = false;
+                    agent.SetDestination(patrolPoints[patrolIndex].position);
+                    return;
                 }
             }
         }
+
+        void TryOpenDoorAhead()
+        {
+            Vector3 direction = agent.desiredVelocity.sqrMagnitude > 0.05f ? agent.desiredVelocity.normalized : transform.forward;
+            Vector3 origin = transform.position + Vector3.up;
+            RaycastHit hit;
+            if (Physics.SphereCast(origin, 0.35f, direction, out hit, 1.4f))
+            {
+                ACBADoor door = hit.collider.GetComponentInParent<ACBADoor>();
+                if (door && !door.locked && !door.broken) door.ForceOpen();
+                else if (door && door.canBeBroken && !door.broken) door.BeginBreaking();
+            }
+        }
+
+        void SearchHidingPlaces()
+        {
+            ACBAHidingSpot[] spots = FindObjectsOfType<ACBAHidingSpot>();
+            ACBAHidingSpot closest = null;
+            float closestDistance = hidingSearchRadius;
+            for (int i = 0; i < spots.Length; i++)
+            {
+                ACBAHidingSpot spot = spots[i];
+                if (!spot || !spot.IsOccupied) continue;
+                float d = Vector3.Distance(transform.position, spot.transform.position);
+                if (d < closestDistance)
+                {
+                    closest = spot;
+                    closestDistance = d;
+                }
+            }
+
+            if (closest)
+            {
+                if (!previouslyCheckedSpots.Contains(closest)) previouslyCheckedSpots.Add(closest);
+                GameObject revealed = closest.SearchAndReveal();
+                if (revealed)
+                {
+                    lastKnownPosition = revealed.transform.position;
+                    CurrentState = State.Chase;
+                    agent.speed = chaseSpeed;
+                    agent.SetDestination(lastKnownPosition);
+                }
+            }
+        }
+
         void SearchNearby()
         {
-            Vector3 offset=new Vector3(Random.Range(-5f,5f),0,Random.Range(-5f,5f));
-            Vector3 candidate=lastKnownPosition+offset;
-            if(NavMesh.SamplePosition(candidate,out NavMeshHit hit,5f,NavMesh.AllAreas)) agent.SetDestination(hit.position);
-            searchTimer=Mathf.Max(1f,searchTimer-1.5f);
+            Vector3 offset = new Vector3(Random.Range(-5f, 5f), 0f, Random.Range(-5f, 5f));
+            Vector3 candidate = lastKnownPosition + offset;
+            NavMeshHit hit;
+            if (NavMesh.SamplePosition(candidate, out hit, 5f, NavMesh.AllAreas))
+                agent.SetDestination(hit.position);
+            searchTimer = Mathf.Max(1f, searchTimer - 1.5f);
         }
-        public void HearNoise(Vector3 position, float loudness=1f)
+
+        public void HearNoise(Vector3 position, float loudness = 1f)
         {
-            if(stunned || !player) return;
-            if(Vector3.Distance(transform.position,position)<=hearingDistance*loudness && CurrentState!=State.Chase)
-            { lastKnownPosition=position; CurrentState=State.Investigate; agent.isStopped=false; agent.SetDestination(position); }
+            if (stunned || !agent || CurrentState == State.Chase) return;
+            float range = hearingDistance * Mathf.Max(0f, loudness);
+            if (Vector3.Distance(transform.position, position) <= range)
+            {
+                lastKnownPosition = position;
+                CurrentState = State.Investigate;
+                agent.isStopped = false;
+                agent.SetDestination(position);
+            }
         }
+
         public void Stun() { StunFor(stunSeconds); }
+
         public void StunFor(float duration)
         {
-            if(stunned) return;
+            if (stunned || !isActiveAndEnabled) return;
             StartCoroutine(StunRoutine(duration));
         }
+
         IEnumerator StunRoutine(float duration)
         {
-            stunned=true; CurrentState=State.Stunned; agent.isStopped=true;
-            yield return new WaitForSeconds(duration);
-            stunned=false; agent.isStopped=false; CurrentState=State.Search; searchTimer=searchDuration; agent.SetDestination(lastKnownPosition);
+            stunned = true;
+            CurrentState = State.Stunned;
+            if (agent) agent.isStopped = true;
+            yield return new WaitForSeconds(Mathf.Max(0.1f, duration));
+            stunned = false;
+            if (agent)
+            {
+                agent.isStopped = false;
+                CurrentState = State.Search;
+                searchTimer = searchDuration;
+                agent.SetDestination(lastKnownPosition);
+            }
         }
+
         void CapturePlayer()
         {
-            var escape=player.GetComponent<ACBAPlayerCaught>();
-            if(escape) escape.CaughtBy(this);
+            if (!player) return;
+            ACBAPlayerCaught escape = player.GetComponent<ACBAPlayerCaught>();
+            if (escape && !escape.IsCaught)
+            {
+                escape.CaughtBy(this);
+            }
         }
     }
 }
