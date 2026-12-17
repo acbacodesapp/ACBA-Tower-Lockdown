@@ -62,7 +62,7 @@ namespace ACBA
             SaveProgress();
         }
 
-        public void RecordEnding(ACBAEndingSystem.EndingType ending)
+        public void RecordEnding(ACBAEndingType ending)
         {
             switch (ending)
             {
