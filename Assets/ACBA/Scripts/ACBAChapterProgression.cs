@@ -66,19 +66,19 @@ namespace ACBA
         {
             switch (ending)
             {
-                case ACBAEndingSystem.EndingType.Airship:
+                case ACBAEndingSystem Airship:
                     airshipEnding = true;
                     break;
 
-                case ACBAEndingSystem.EndingType.FrontDoor:
+                case ACBAEndingSystem FrontDoor:
                     frontDoorEnding = true;
                     break;
 
-                case ACBAEndingSystem.EndingType.Car:
+                case ACBAEndingSystem Car:
                     carEnding = true;
                     break;
 
-                case ACBAEndingSystem.EndingType.PoliceRescue:
+                case ACBAEndingSystem PoliceRescue:
                     policeRescueEnding = true;
                     break;
             }
