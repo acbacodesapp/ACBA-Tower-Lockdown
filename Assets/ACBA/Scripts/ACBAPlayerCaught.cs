@@ -8,8 +8,8 @@ namespace ACBA
         [Header("Escape attempt")]
         public float escapeStunSeconds = 5f;
         public int tapsRequired = 12;
-        [Range(0f, 1f)] public float escapeChance = 1f;
-        public bool allowOnlyOneEscapeAttempt;
+        [Range(0f, 1f)] public float escapeChance = 0.2f;
+public bool allowOnlyOneEscapeAttempt = true;
         public event Action OnCaught;
         public event Action OnEscaped;
         public event Action OnEscapeFailed;
