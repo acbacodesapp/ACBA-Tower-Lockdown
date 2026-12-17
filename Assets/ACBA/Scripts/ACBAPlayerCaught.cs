@@ -1,25 +1,62 @@
+using System;
 using UnityEngine;
 
 namespace ACBA
 {
     public class ACBAPlayerCaught : MonoBehaviour
     {
+        [Header("Escape attempt")]
         public float escapeStunSeconds = 5f;
         public int tapsRequired = 12;
+        [Range(0f, 1f)] public float escapeChance = 1f;
+        public bool allowOnlyOneEscapeAttempt;
+        public event Action OnCaught;
+        public event Action OnEscaped;
+        public event Action OnEscapeFailed;
+
         public bool IsCaught { get; private set; }
+        public bool HasUsedEscapeAttempt { get; private set; }
         int taps;
         ACBARot3rcAI hunter;
-        public void CaughtBy(ACBARot3rcAI ai) { if(IsCaught) return; hunter=ai; IsCaught=true; taps=0; var c=GetComponent<ACBAPlayerController>(); if(c)c.enabled=false; }
+
+        public void CaughtBy(ACBARot3rcAI ai)
+        {
+            if (IsCaught) return;
+            hunter = ai;
+            IsCaught = true;
+            taps = 0;
+            ACBAPlayerController controller = GetComponent<ACBAPlayerController>();
+            if (controller) controller.enabled = false;
+            OnCaught?.Invoke();
+        }
+
         public void EscapeTap()
         {
-            if(!IsCaught) return;
+            if (!IsCaught) return;
             taps++;
-            if(taps>=tapsRequired)
+            if (taps < Mathf.Max(1, tapsRequired)) return;
+
+            if (allowOnlyOneEscapeAttempt && HasUsedEscapeAttempt)
             {
-                IsCaught=false; var c=GetComponent<ACBAPlayerController>(); if(c)c.enabled=true;
-                if(hunter) hunter.StunFor(escapeStunSeconds);
+                OnEscapeFailed?.Invoke();
+                return;
+            }
+
+            HasUsedEscapeAttempt = true;
+            if (UnityEngine.Random.value <= escapeChance)
+            {
+                IsCaught = false;
+                ACBAPlayerController controller = GetComponent<ACBAPlayerController>();
+                if (controller) controller.enabled = true;
+                if (hunter) hunter.StunFor(escapeStunSeconds);
+                OnEscaped?.Invoke();
+            }
+            else
+            {
+                OnEscapeFailed?.Invoke();
             }
         }
-        public int TapsRemaining => Mathf.Max(0,tapsRequired-taps);
+
+        public int TapsRemaining { get { return Mathf.Max(0, tapsRequired - taps); } }
     }
 }
