@@ -286,7 +286,8 @@ public static class ACBABlockoutBuilder
             new Vector3(8, 10.5f, 16),
             new Vector3(3.4f, 21, 3.4f), dark);
 
-        AddPlayerAndSystems(new Vector3(0, 1, -12), true);
+        // Chapter 2 receives its ending and security alarm systems.
+        AddPlayerAndSystems(new Vector3(0, 1, -12), true, true);
 
         AddEnemyPlaceholder(new Vector3(10, 1, 5), new Vector3[]
         {
@@ -306,7 +307,7 @@ public static class ACBABlockoutBuilder
 
         EditorUtility.DisplayDialog(
             "Chapter 2 Blockout Created",
-            "Created the five-floor office-complex greybox with basement parking, courtyard, elevator placeholders, stairwell placeholders and player systems. Elevator, stair, door and escape logic still needs implementation.",
+            "Created the five-floor office-complex greybox with basement parking, courtyard, elevator placeholders, stairwell placeholders, player systems, ending system and security alarm. Elevator, stair, door and escape logic still needs implementation.",
             "OK");
     }
 
@@ -446,7 +447,8 @@ public static class ACBABlockoutBuilder
 
     static void AddPlayerAndSystems(
         Vector3 spawn,
-        bool addFlashlight)
+        bool addFlashlight,
+        bool addChapter2EndingSystems = false)
     {
         GameObject player = new GameObject("Player");
 
@@ -464,7 +466,7 @@ public static class ACBABlockoutBuilder
         player.AddComponent<ACBAInteraction>();
         player.AddComponent<ACBAPlayerCaught>();
 
-        // Added player gameplay systems.
+        // Player gameplay systems.
         player.AddComponent<ACBAHealthSystem>();
         player.AddComponent<ACBAInventory>();
         player.AddComponent<ACBAClipboard>();
@@ -507,6 +509,13 @@ public static class ACBABlockoutBuilder
 
         systems.AddComponent<ACBATaskSystem>();
         systems.AddComponent<ACBAGameFlow>();
+
+        // Only Chapter 2 receives these systems.
+        if (addChapter2EndingSystems)
+        {
+            systems.AddComponent<ACBAEndingSystem>();
+            systems.AddComponent<ACBASecurityAlarm>();
+        }
     }
 
     static void AddEnemyPlaceholder(
