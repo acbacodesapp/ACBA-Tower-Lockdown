@@ -15,9 +15,18 @@ namespace ACBA
         [Header("Alarm Controls")]
         public bool canBeDisabled = true;
 
+        [Header("Ending Connection")]
+        public ACBAEndingSystem endingSystem;
+
         public event Action OnAlarmActivated;
         public event Action OnAlarmDeactivated;
         public event Action OnPoliceRescueUnlocked;
+
+        private void Awake()
+        {
+            if (endingSystem == null)
+                endingSystem = GetComponent<ACBAEndingSystem>();
+        }
 
         private void Update()
         {
@@ -29,6 +38,13 @@ namespace ACBA
             if (activeTime >= requiredRescueTime)
             {
                 policeRescueUnlocked = true;
+
+                if (endingSystem != null)
+                {
+                    endingSystem.SetPoliceAlarm(true);
+                    endingSystem.UnlockPoliceRescue();
+                }
+
                 OnPoliceRescueUnlocked?.Invoke();
             }
         }
@@ -39,6 +55,10 @@ namespace ACBA
                 return;
 
             alarmActive = true;
+
+            if (endingSystem != null)
+                endingSystem.SetPoliceAlarm(true);
+
             OnAlarmActivated?.Invoke();
         }
 
@@ -48,6 +68,10 @@ namespace ACBA
                 return;
 
             alarmActive = false;
+
+            if (endingSystem != null)
+                endingSystem.SetPoliceAlarm(false);
+
             OnAlarmDeactivated?.Invoke();
         }
 
@@ -56,6 +80,9 @@ namespace ACBA
             alarmActive = false;
             activeTime = 0f;
             policeRescueUnlocked = false;
+
+            if (endingSystem != null)
+                endingSystem.SetPoliceAlarm(false);
         }
 
         public float GetRemainingRescueTime()
