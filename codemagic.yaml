@@ -1,0 +1,18 @@
+workflows:
+  acba-android:
+    name: ACBA Tower Lockdown Android
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      unity: 2022.3.62f1
+    scripts:
+      - name: Build Android APK
+        script: |
+          "$UNITY_HOME/Contents/MacOS/Unity" \
+            -batchmode -nographics -quit \
+            -projectPath "$CM_BUILD_DIR" \
+            -buildTarget Android \
+            -executeMethod ACBABuild.BuildAndroid \
+            -logFile -
+    artifacts:
+      - build/*.apk
