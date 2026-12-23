@@ -1,31 +1,52 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace ACBA
 {
+    [Serializable]
+    public class ACBAInventoryItem
+    {
+        public string itemId;
+        public string itemName;
+        public int quantity = 1;
+        public int maxStack = 1;
+        public int slotSize = 1;
+        public bool consumeOnUse;
+    }
+
+    [Serializable]
+    public class ACBAInventorySlot
+    {
+        public ACBAInventoryItem item;
+    }
+
     public class ACBAInventory : MonoBehaviour
     {
         public int maxSlots = 5;
-        public List<ACBAInventoryItem> items = new List<ACBAInventoryItem>();
+
+        public List<ACBAInventoryItem> items =
+            new List<ACBAInventoryItem>();
 
         public bool AddItem(ACBAInventoryItem newItem)
         {
-            if (newItem == null)
+            if (newItem == null || newItem.quantity <= 0)
                 return false;
 
             int remaining = newItem.quantity;
 
-            // First, add to existing stacks.
             foreach (ACBAInventoryItem item in items)
             {
-                if (item == null || item.itemData != newItem.itemData)
+                if (item == null || item.itemId != newItem.itemId)
                     continue;
 
-                int available = item.maxStack - item.quantity;
-                if (available <= 0)
+                int space = item.maxStack - item.quantity;
+
+                if (space <= 0)
                     continue;
 
-                int amount = Mathf.Min(available, remaining);
+                int amount = Mathf.Min(space, remaining);
+
                 item.quantity += amount;
                 remaining -= amount;
 
@@ -33,68 +54,71 @@ namespace ACBA
                     return true;
             }
 
-            // Add remaining quantity into new slots.
             while (remaining > 0)
             {
                 if (items.Count >= maxSlots)
                     return false;
 
-                ACBAInventoryItem newStack = new ACBAInventoryItem(newItem);
-                newStack.quantity = Mathf.Min(remaining, newItem.maxStack);
+                ACBAInventoryItem stack = new ACBAInventoryItem
+                {
+                    itemId = newItem.itemId,
+                    itemName = newItem.itemName,
+                    quantity = Mathf.Min(remaining, Mathf.Max(1, newItem.maxStack)),
+                    maxStack = Mathf.Max(1, newItem.maxStack),
+                    slotSize = newItem.slotSize,
+                    consumeOnUse = newItem.consumeOnUse
+                };
 
-                items.Add(newStack);
-                remaining -= newStack.quantity;
+                items.Add(stack);
+                remaining -= stack.quantity;
             }
 
             return true;
         }
 
-        public bool RemoveItem(ACBAInventoryItem item, int amount = 1)
+        public bool RemoveItem(string itemId, int amount = 1)
         {
-            if (item == null || amount <= 0)
+            if (amount <= 0)
                 return false;
 
-            if (!items.Contains(item) || item.quantity < amount)
-                return false;
+            foreach (ACBAInventoryItem item in items)
+            {
+                if (item != null && item.itemId == itemId &&
+                    item.quantity >= amount)
+                {
+                    item.quantity -= amount;
 
-            item.quantity -= amount;
+                    if (item.quantity <= 0)
+                        items.Remove(item);
 
-            if (item.quantity <= 0)
-                items.Remove(item);
+                    return true;
+                }
+            }
 
-            return true;
+            return false;
         }
 
-        public bool HasItem(ACBAInventoryItem item, int amount = 1)
+        public bool HasItem(string itemId, int amount = 1)
         {
-            if (item == null || amount <= 0)
-                return false;
-
             int total = 0;
 
-            foreach (ACBAInventoryItem inventoryItem in items)
+            foreach (ACBAInventoryItem item in items)
             {
-                if (inventoryItem != null &&
-                    inventoryItem.itemData == item.itemData)
-                {
-                    total += inventoryItem.quantity;
-                }
+                if (item != null && item.itemId == itemId)
+                    total += item.quantity;
             }
 
             return total >= amount;
         }
 
-        public int FindFreeSpace(int size)
-        {
-            if (size <= 0)
-                return 0;
-
-            return Mathf.Max(0, maxSlots - items.Count);
-        }
-
         public void ClearInventory()
         {
             items.Clear();
+        }
+
+        public int FindFreeSpace(int size)
+        {
+            return Mathf.Max(0, maxSlots - items.Count);
         }
     }
 }
