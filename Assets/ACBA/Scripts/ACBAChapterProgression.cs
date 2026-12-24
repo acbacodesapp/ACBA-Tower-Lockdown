@@ -4,6 +4,14 @@ using UnityEngine;
 
 namespace ACBA
 {
+    public enum ACBAEndingType
+    {
+        Airship,
+        FrontDoor,
+        Car,
+        PoliceRescue
+    }
+
     public class ACBAChapterProgression : MonoBehaviour
     {
         public enum Chapter
@@ -66,7 +74,7 @@ namespace ACBA
         {
             switch (ending)
             {
-                case ACBAEndinType.Airship:
+                case ACBAEndingType.Airship:
                     airshipEnding = true;
                     break;
 
@@ -88,58 +96,29 @@ namespace ACBA
 
         public void SaveProgress()
         {
-            PlayerPrefs.SetInt("ACBA_Chapter1Completed",
-                chapter1Completed ? 1 : 0);
-
-            PlayerPrefs.SetInt("ACBA_Chapter2Unlocked",
-                chapter2Unlocked ? 1 : 0);
-
-            PlayerPrefs.SetInt("ACBA_Chapter2Completed",
-                chapter2Completed ? 1 : 0);
-
-            PlayerPrefs.SetInt("ACBA_AirshipEnding",
-                airshipEnding ? 1 : 0);
-
-            PlayerPrefs.SetInt("ACBA_FrontDoorEnding",
-                frontDoorEnding ? 1 : 0);
-
-            PlayerPrefs.SetInt("ACBA_CarEnding",
-                carEnding ? 1 : 0);
-
-            PlayerPrefs.SetInt("ACBA_PoliceRescueEnding",
-                policeRescueEnding ? 1 : 0);
-
-            PlayerPrefs.SetInt("ACBA_CurrentChapter",
-                (int)currentChapter);
+            PlayerPrefs.SetInt("ACBA_Chapter1Completed", chapter1Completed ? 1 : 0);
+            PlayerPrefs.SetInt("ACBA_Chapter2Unlocked", chapter2Unlocked ? 1 : 0);
+            PlayerPrefs.SetInt("ACBA_Chapter2Completed", chapter2Completed ? 1 : 0);
+            PlayerPrefs.SetInt("ACBA_AirshipEnding", airshipEnding ? 1 : 0);
+            PlayerPrefs.SetInt("ACBA_FrontDoorEnding", frontDoorEnding ? 1 : 0);
+            PlayerPrefs.SetInt("ACBA_CarEnding", carEnding ? 1 : 0);
+            PlayerPrefs.SetInt("ACBA_PoliceRescueEnding", policeRescueEnding ? 1 : 0);
+            PlayerPrefs.SetInt("ACBA_CurrentChapter", (int)currentChapter);
 
             PlayerPrefs.Save();
         }
 
         public void LoadProgress()
         {
-            chapter1Completed =
-                PlayerPrefs.GetInt("ACBA_Chapter1Completed", 0) == 1;
+            chapter1Completed = PlayerPrefs.GetInt("ACBA_Chapter1Completed", 0) == 1;
+            chapter2Unlocked = PlayerPrefs.GetInt("ACBA_Chapter2Unlocked", 0) == 1;
+            chapter2Completed = PlayerPrefs.GetInt("ACBA_Chapter2Completed", 0) == 1;
+            airshipEnding = PlayerPrefs.GetInt("ACBA_AirshipEnding", 0) == 1;
+            frontDoorEnding = PlayerPrefs.GetInt("ACBA_FrontDoorEnding", 0) == 1;
+            carEnding = PlayerPrefs.GetInt("ACBA_CarEnding", 0) == 1;
+            policeRescueEnding = PlayerPrefs.GetInt("ACBA_PoliceRescueEnding", 0) == 1;
 
-            chapter2Unlocked =
-                PlayerPrefs.GetInt("ACBA_Chapter2Unlocked", 0) == 1;
-
-            chapter2Completed =
-                PlayerPrefs.GetInt("ACBA_Chapter2Completed", 0) == 1;
-
-            airshipEnding =
-                PlayerPrefs.GetInt("ACBA_AirshipEnding", 0) == 1;
-
-            frontDoorEnding =
-                PlayerPrefs.GetInt("ACBA_FrontDoorEnding", 0) == 1;
-
-            carEnding =
-                PlayerPrefs.GetInt("ACBA_CarEnding", 0) == 1;
-
-            policeRescueEnding =
-                PlayerPrefs.GetInt("ACBA_PoliceRescueEnding", 0) == 1;
-
-            currentChapter = (Chapter)PlayerPrefs.GetInt(
-                "ACBA_CurrentChapter", 1);
+            currentChapter = (Chapter)PlayerPrefs.GetInt("ACBA_CurrentChapter", 1);
         }
 
         public void ResetProgress()
@@ -161,6 +140,8 @@ namespace ACBA
             frontDoorEnding = false;
             carEnding = false;
             policeRescueEnding = false;
+
+            PlayerPrefs.Save();
         }
 
         private void Awake()
