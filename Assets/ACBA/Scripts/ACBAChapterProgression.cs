@@ -4,14 +4,6 @@ using UnityEngine;
 
 namespace ACBA
 {
-    public enum ACBAEndingType
-    {
-        Airship,
-        FrontDoor,
-        Car,
-        PoliceRescue
-    }
-
     public class ACBAChapterProgression : MonoBehaviour
     {
         public enum Chapter
