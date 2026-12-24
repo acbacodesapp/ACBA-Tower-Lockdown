@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -63,7 +64,10 @@ namespace ACBA
                 {
                     itemId = newItem.itemId,
                     itemName = newItem.itemName,
-                    quantity = Mathf.Min(remaining, Mathf.Max(1, newItem.maxStack)),
+                    quantity = Mathf.Min(
+                        remaining,
+                        Mathf.Max(1, newItem.maxStack)
+                    ),
                     maxStack = Mathf.Max(1, newItem.maxStack),
                     slotSize = newItem.slotSize,
                     consumeOnUse = newItem.consumeOnUse
@@ -76,20 +80,43 @@ namespace ACBA
             return true;
         }
 
+        public ACBAInventoryItem GetItem(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= items.Count)
+                return null;
+
+            return items[slotIndex];
+        }
+
+        public bool DropItem(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= items.Count)
+                return false;
+
+            if (items[slotIndex] == null)
+                return false;
+
+            items.RemoveAt(slotIndex);
+            return true;
+        }
+
         public bool RemoveItem(string itemId, int amount = 1)
         {
             if (amount <= 0)
                 return false;
 
-            foreach (ACBAInventoryItem item in items)
+            for (int i = 0; i < items.Count; i++)
             {
-                if (item != null && item.itemId == itemId &&
+                ACBAInventoryItem item = items[i];
+
+                if (item != null &&
+                    item.itemId == itemId &&
                     item.quantity >= amount)
                 {
                     item.quantity -= amount;
 
                     if (item.quantity <= 0)
-                        items.Remove(item);
+                        items.RemoveAt(i);
 
                     return true;
                 }
