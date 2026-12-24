@@ -36,11 +36,9 @@ namespace ACBA
 
             data.hasSave = true;
 
-            string json = JsonUtility.ToJson(data);
+            string json = UnityEngine.JsonUtility.ToJson(data);
 
-            PlayerPrefs.SetString(
-                "ACBA_Save_" + slot, json);
-
+            PlayerPrefs.SetString("ACBA_Save_" + slot, json);
             PlayerPrefs.Save();
 
             slots[slot] = data;
@@ -60,7 +58,7 @@ namespace ACBA
             string json = PlayerPrefs.GetString(key);
 
             ACBASaveData data =
-                JsonUtility.FromJson<ACBASaveData>(json);
+                UnityEngine.JsonUtility.FromJson<ACBASaveData>(json);
 
             slots[slot] = data;
             return data;
@@ -82,7 +80,7 @@ namespace ACBA
             for (int i = 0; i < SaveSlotCount; i++)
             {
                 slots[i] = LoadGame(i);
-                
+
                 if (slots[i] == null)
                     slots[i] = new ACBASaveData();
             }
