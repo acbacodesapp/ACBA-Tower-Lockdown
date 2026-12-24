@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 namespace ACBA
@@ -47,15 +46,10 @@ namespace ACBA
 
         private void EmitDistractionNoise()
         {
-            ACBANoiseSystem noiseSystem =
-                FindObjectOfType<ACBANoiseSystem>();
-
-            if (noiseSystem == null)
-                return;
-
-            noiseSystem.EmitNoise(
+            ACBANoiseSystem.EmitNoise(
                 transform.position,
-                noiseRadius);
+                noiseRadius
+            );
         }
     }
 }
